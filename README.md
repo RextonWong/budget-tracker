@@ -2,6 +2,17 @@
 
 Laravel backend for capturing Malaysian payment events from iPhone Shortcuts.
 
+## Pick up on a new laptop
+
+The Laravel app and intake endpoint are in [PR #1](https://github.com/RextonWong/budget-tracker/pull/1). While the PR is open, clone its branch:
+
+```powershell
+git clone --branch laravel-shortcut-intake https://github.com/RextonWong/budget-tracker.git
+Set-Location budget-tracker
+```
+
+After the PR is merged, clone the default branch. The `.env`, SQLite files, and installed dependencies are local to each machine. The steps below recreate the environment. Use a new intake token and update the iPhone Shortcut's Authorization header when you connect it to the new laptop.
+
 ## Local setup
 
 PHP 8.4 with SQLite and Composer are enough to run the intake API locally.
@@ -16,8 +27,27 @@ php artisan migrate
 php artisan test
 ```
 
-In `.env`, set `SHORTCUTS_INGEST_TOKEN` to a random secret of at least 32 characters.
-An existing checkout with `.env` and `database/database.sqlite` already set up can keep those files.
+For HTTP testing, generate a token locally:
+
+```powershell
+php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'
+```
+
+Paste the output after `SHORTCUTS_INGEST_TOKEN=` in `.env`. An existing checkout can keep its `.env` and SQLite database. Never share the token in the public repository.
+
+### Verify intake before connecting an iPhone
+
+```powershell
+php artisan test --filter=ShortcutTransactionTest
+```
+
+The suite uses an in-memory SQLite database. It checks the known RM0.01 TNG transfer, identical retries and event ID conflicts, token enforcement, unsupported notifications, and a sample MYR Apple Pay purchase.
+
+### Resume the phone tests
+
+- The iPhone has captured a TNG transfer notification and an in-store Apple Pay tap in Notes. Keep those Shortcuts for collecting real samples.
+- The next TNG merchant QR purchase should establish whether its push alert contains the amount and merchant. A Shopee checkout did not fire the Wallet tap trigger. Check whether Wallet or the card issuer sends a separate notification for online purchases.
+- To test iPhone-to-Laravel delivery, start Laravel on the new laptop and establish a private HTTPS route the phone can reach. Run a separate manual Shortcut with the sample TNG payload below. The HTTPS route is still pending, and testing requires no payment.
 
 ## Shortcut requests
 
@@ -40,7 +70,7 @@ Pass the Notification trigger’s Title and Body fields through the `title` and 
 
 ### Apple Pay sample
 
-Supply an integer amount in sen and a merchant name. For example, RM6.50 is `650`. The shape of the Wallet fields from a real iPhone tap still needs verification.
+Supply an integer amount in sen and a merchant name. For example, RM6.50 is `650`. An in-store tap reached Notes. Verify the format of the amount provided by Wallet before converting it to sen in the live Shortcut.
 
 ```json
 {
